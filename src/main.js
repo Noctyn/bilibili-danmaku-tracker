@@ -1,10 +1,14 @@
 // ==UserScript==
 // @name         Bilibili弹幕查询发送者
-// @namespace    https://github.com/qianjiachun
+// @namespace    https://github.com/Noctyn/bilibili-danmaku-tracker
 // @version      2026.12.09.01
 // @icon         https://static.hdslb.com/mobile/img/512.png
 // @description  bilibili（b站/哔哩哔哩）根据弹幕查询发送者信息
-// @author       小淳
+// @author       小淳, Noctyn
+// @homepageURL  https://github.com/Noctyn/bilibili-danmaku-tracker
+// @supportURL   https://github.com/Noctyn/bilibili-danmaku-tracker/issues
+// @updateURL    https://raw.githubusercontent.com/Noctyn/bilibili-danmaku-tracker/main/dist/index.user.js
+// @downloadURL  https://raw.githubusercontent.com/Noctyn/bilibili-danmaku-tracker/main/dist/index.user.js
 // @match        *://www.bilibili.com/video/*
 // @match        *://www.bilibili.com/festival/*
 // @match        *://www.bilibili.com/bangumi/play/*

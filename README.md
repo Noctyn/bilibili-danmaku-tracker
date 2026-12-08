@@ -1,35 +1,107 @@
-## Bilibili弹幕查询发送者
+# Bilibili 弹幕查询发送者（增强优化版）
 
-### 效果预览
-![IisfLd.png](https://z3.ax1x.com/2021/11/02/IisfLd.png)
+基于上游项目 [qianjiachun/bilibili-danmaku-tracker](https://github.com/qianjiachun/bilibili-danmaku-tracker)（原作者：小淳）进行深度重构与体验优化的增强版本，支持在 B 站网页版快速反查弹幕发送者信息。
 
-### 安装地址（Release）
-1. [greasyfork发布页](https://greasyfork.org/zh-CN/scripts/434334)
+---
+
+### 核心特性
+
+1. **三种查询入口**
+   - **视频画面悬浮工具栏按钮**：鼠标悬停在视频画面中的滚动/顶部/底部弹幕上时，在原生操作栏（点赞 / 复制 / 举报）最右侧自动出现「查看发送者」按钮，通过 `dmid` 精确锁定当前悬停的那一条弹幕（多条相同内容弹幕重叠也不会串台）。
+   - **右侧弹幕列表右键查询**：在右侧弹幕列表中直接右键任意弹幕，点击「查看发送者」（无需先左键选中），并自动结合**弹幕内容 + 播放时间戳 + 发送日期（`MM-DD HH:mm`）**及截断前缀匹配。
+   - **视频画面弹幕右键查询**：直接在视频画面中的弹幕上右键点击「查看发送者」（按当前播放进度 ±20 秒近邻匹配）。
+2. **智能排序与 Lv0 碰撞收纳**
+   - CRC32 反查往往会同时命中多个 UID（包括大量无法发弹幕的 Lv0 僵尸号）。脚本会自动将 `Lv1–Lv6` 真实发送者置顶展示，并将 `Lv0` 碰撞账号折叠收纳至「展开 N 个 Lv0 账号」，大幅减少视觉干扰。
+3. **高可靠用户查询管线**
+   - 主路径调用批量接口单次请求全部候选 UID，并异步补充前排候选的粉丝数、大会员与认证头衔；未登录或接口受限时自动降级至 `card` 接口与移动端主页兜底，内置请求超时保护与内存缓存。
+4. **零外部 CDN 依赖 & 高性能反查**
+   - 内联轻量级 Protobuf 二进制解析器，移除外部 `protobuf.min.js` CDN 依赖；CRC32 彩虹表初始化提升为模块级单例并缓存结果（首次初始化提速约 10 倍）。
+   - 修复原版 `requestHookList` 内存泄漏与全量 30 分片盲拉问题，改为 `XHR` + `fetch` 被动拦截与按需单分片补拉。
+5. **全新紧凑型悬浮弹窗 UI**
+   - 固定非滚动顶栏与关闭按钮、明/暗色主题自适应、全屏模式原生挂载、`Lv0–Lv6` 彩色等级徽章、`UID` 一键复制、状态提示与失败重试，支持 `Esc` 或点击空白处关闭。
+6. **多页面全面适配**
+   - 支持普通视频（含多 P 切换与 SPA 路由跳转）、番剧（`/bangumi/play/*`）、课程（`/cheese/play/*`）、拜年祭（`/festival/*`）以及稍后再看/合集列表页（`/list/*`）。
+
+---
 
 ### 运行环境
-1. 现代浏览器（推荐Edge、Chrome），请不要使用IE
-2. 在浏览器上安装Tampermonkey（油猴）扩展
+
+- 现代桌面浏览器（Chrome / Edge / Firefox，支持 Tampermonkey 5.x 或 Violentmonkey）
+- 浏览器需已安装油猴扩展（[Tampermonkey 官网](https://www.tampermonkey.net/)）
+- **Chrome / Edge 用户注意**：新版浏览器需在扩展管理页开启「允许运行用户脚本（Allow User Scripts）」或开发者模式，脚本才能正常运行。
+
+---
 
 ### 安装方法
-1. [安装油猴脚本【官方】](https://www.tampermonkey.net/)
-  - 如果chrome被墙 => [安装油猴脚本【chrome被墙】](https://www.crx4chrome.com/crx/1429/)
-  - 选择【Download crx file from crx4chrome】，然后打开浏览器的扩展页面，开启开发者模式，将下载后的文件拖入浏览器进行安装。安装有问题可以[百度如何安装油猴脚本](https://www.baidu.com/s?wd=%E5%A6%82%E4%BD%95%E5%AE%89%E8%A3%85tampermonkey)
-2. 在[greasyfork发布页](https://greasyfork.org/zh-CN/scripts/434334)安装插件
-3. 安装完成
+
+1. **一键直装（推荐，支持自动更新）**
+   - 安装好 Tampermonkey / Violentmonkey 后，点击下方链接即可直接弹出安装界面：
+   - 👉 [点击安装 dist/index.user.js](https://raw.githubusercontent.com/Noctyn/bilibili-danmaku-tracker/main/dist/index.user.js)
+2. **手动导入**
+   - 打开本仓库的 [dist/index.user.js](https://github.com/Noctyn/bilibili-danmaku-tracker/blob/main/dist/index.user.js)，复制全部内容并在油猴控制面板新建脚本粘贴保存。
+3. **上游原版发布页**
+   - 原作者 GreasyFork 页面：[greasyfork 发布页](https://greasyfork.org/zh-CN/scripts/434334)
+
+---
 
 ### 使用方法
-1. 在右侧弹幕列表框中左键选中一条弹幕，然后右键
-2. 点击查看发送者
 
-### 注意事项
-1. 视频区的弹幕可以通过右键后，再左键定位到右侧弹幕框
-2. 如果查询发送者没反应，说明查询不到
-3. 查询出多个发送者为正常现象，发送者为其中一个
+1. **方法一（最精准）**：鼠标悬停在视频播放器画面中的任意一条弹幕上，点击弹出操作栏最右侧的「查看发送者」图标。
+2. **方法二**：在视频右侧「弹幕列表」中，直接**右键**某条弹幕 → 点击「查看发送者」。
+3. **方法三**：在视频画面弹幕上**右键** → 点击「查看发送者」。
 
-### 声明
-1. [项目开源地址](https://github.com/qianjiachun/bilibili-danmaku-tracker)，感兴趣的可以点个Star~
-2. 作者：小淳
+---
 
+### 原理与注意事项
+
+1. **为什么偶尔会查出多个候选人？**
+   - B 站弹幕中的 `midHash` 是对用户 UID 进行 **CRC32（32 位）** 计算得到的。32 位哈希存在碰撞，反查时可能同时匹配到多个 10 位以内的 UID，真实发送者为其中之一；可通过**等级、头像、粉丝数、近期动态与关注方向**综合判断。
+2. **为什么有时只查出 Lv0 账号或无结果？**
+   - 当前彩虹表反查范围为 **1～10 位数字 UID**。近年来新注册的 **16 位雪花 UID**（或已注销账号）无法直接从 CRC32 还原；此时若在 10 位以内恰好撞出其它账号，可能仅显示 `Lv0` 碰撞号，或偶尔出现无辜老号碰撞（单凭哈希不能当作 100% 实锤）。
+3. **如何判断多条弹幕是否同一人发送？**
+   - 同一视频内若不同弹幕命中**完全相同的候选人集合（同一 `midHash`）**，不同 UID 发生 CRC32 碰撞的概率约为 43 亿分之一，可基本确认出自同一人。
+4. **分片未命中提示**
+   - 若遇到刚发送的新弹幕或未加载分片，可刷新页面或拖动一次进度条后点击弹窗内的「重试」。
+
+---
+
+### 本地开发与构建
+
+```text
+src/
+├── global.js                              # 公共工具函数与正则/格式化辅助
+├── main.js                                # 油猴元信息头、XHR/fetch 拦截与初始化入口
+├── router/index.js                        # 页面路由入口
+├── packages/
+│   ├── CollectAllDanmaku/CollectAllDanmaku.js # 弹幕索引、dmid 追踪与按需分片拉取
+│   └── Main/
+│       ├── Main.js                        # 用户信息查询管线、悬停工具栏注入与弹窗 UI
+│       └── Main.css                       # 悬浮弹窗与播放器工具栏样式
+└── require/
+    ├── protobuf/protobuf.js               # 零依赖 DmSegMobileReply 二进制解码器
+    ├── crc32-crack/crc32-crack.js         # 单例 CRC32 彩虹表反查与缓存
+    └── GetVideoCid/GetVideoCid.js         # 多 P/番剧/课程/列表页 CID 解析
+dist/
+├── index.js                               # 合并后的未压缩版本
+└── index.user.js                          # 压缩后的最终油猴发布脚本
+```
+
+安装依赖并重新打包：
+
+```bash
+npm install
+npm run build
+```
+
+---
+
+### 致谢与开源协议
+
+- 当前维护仓库：[Noctyn/bilibili-danmaku-tracker](https://github.com/Noctyn/bilibili-danmaku-tracker)
+- 上游原项目：[qianjiachun/bilibili-danmaku-tracker](https://github.com/qianjiachun/bilibili-danmaku-tracker)（原作者：小淳）
+- 本项目基于 [MIT License](LICENSE) 开源（详见 [package.json](package.json)）。
+
+---
 
 ### 更新内容
 
@@ -111,10 +183,8 @@
 2. 【优化】优化了一些代码和逻辑细节
 3. 【优化】优化了README说明
 
-
 #### 2021.10.23.03
 1. 【优化】右侧弹幕框不再需要左键选中才能查看
-
 
 #### 2021.10.23.02
 1. 【修复】修复火狐浏览器无法使用的BUG

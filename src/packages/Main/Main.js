@@ -724,7 +724,7 @@ function createPanelElements(target) {
 
     const ghLink = document.createElement("a");
     ghLink.className = "bdt-github";
-    ghLink.href = "https://github.com/qianjiachun/bilibili-danmaku-tracker";
+    ghLink.href = "https://github.com/Noctyn/bilibili-danmaku-tracker";
     ghLink.target = "_blank";
     ghLink.rel = "noopener noreferrer";
     ghLink.title = "点个Star吧~";

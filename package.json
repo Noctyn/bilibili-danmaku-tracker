@@ -1,18 +1,24 @@
 {
   "name": "bilibili-danmaku-tracker",
+  "description": "Bilibili 弹幕查询发送者（支持视频画面悬浮工具栏、弹幕列表右键反查与 Lv0 智能折叠）",
   "scripts": {
     "build": "node build.js"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/qianjiachun/bilibili-danmaku-tracker.git"
+    "url": "git+https://github.com/Noctyn/bilibili-danmaku-tracker.git"
   },
-  "keywords": [],
+  "keywords": [
+    "bilibili",
+    "danmaku",
+    "tampermonkey",
+    "userscript"
+  ],
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/qianjiachun/bilibili-danmaku-tracker/issues"
+    "url": "https://github.com/Noctyn/bilibili-danmaku-tracker/issues"
   },
-  "homepage": "https://github.com/qianjiachun/bilibili-danmaku-tracker#readme",
+  "homepage": "https://github.com/Noctyn/bilibili-danmaku-tracker#readme",
   "dependencies": {
     "uglify-js": "^3.17.4"
   }
