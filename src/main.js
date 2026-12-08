@@ -1,8 +1,7 @@
-"use strict";
 // ==UserScript==
 // @name         Bilibili弹幕查询发送者
 // @namespace    https://github.com/qianjiachun
-// @version      2026.07.09.01
+// @version      2026.12.09.01
 // @icon         https://static.hdslb.com/mobile/img/512.png
 // @description  bilibili（b站/哔哩哔哩）根据弹幕查询发送者信息
 // @author       小淳
@@ -10,81 +9,120 @@
 // @match        *://www.bilibili.com/festival/*
 // @match        *://www.bilibili.com/bangumi/play/*
 // @match        *://www.bilibili.com/cheese/play/*
-// @match        *://www.bilibili.com/list/watchlater*
+// @match        *://www.bilibili.com/list/*
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
-// @require      https://lib.baomitu.com/protobufjs/6.11.2/protobuf.min.js
+// @grant        GM_addStyle
 // @connect      bilibili.com
 // @run-at       document-start
 // @license      MIT
 // ==/UserScript==
 
-unsafeWindow.requestHookList = [];
-unsafeWindow.requestHookCallback = function (xhr) {
-	if (xhr.responseURL.includes("/seg.so")) {
-		let data = new Uint8Array(xhr.response);
-		protobuf.loadFromString("dm", protoStr).then(root => {
-				let dmList = root.lookupType("dm.dmList").decode(data);
-				handleDanmakuList(dmList.list);
-		})
-	}
-};
+(function () {
+    "use strict";
 
-var originalOpen = XMLHttpRequest.prototype.open;
-var originalSend = XMLHttpRequest.prototype.send;
+    // 编译器标记 勿删
 
-XMLHttpRequest.prototype.open = function () {
-  this._url = arguments[1];
-  originalOpen.apply(this, arguments);
-};
+    try {
+        const XHRProto = PAGE_WINDOW.XMLHttpRequest && PAGE_WINDOW.XMLHttpRequest.prototype;
+        if (XHRProto) {
+            const originalOpen = XHRProto.open;
+            const originalSend = XHRProto.send;
+            XHRProto.open = function () {
+                const reqUrl = arguments[1];
+                this._bdtUrl = reqUrl;
+                try {
+                    if (typeof reqUrl === "string" && reqUrl.includes("/dm/thumbup/stats")) {
+                        recordHoveredDmid(reqUrl);
+                    }
+                } catch (_) {}
+                return originalOpen.apply(this, arguments);
+            };
+            XHRProto.send = function () {
+                this.addEventListener("load", function () {
+                    try {
+                        const resUrl = this.responseURL || (typeof this._bdtUrl === "string" ? this._bdtUrl : "");
+                        if (this.readyState === 4 && this.status === 200 && resUrl.includes("/seg.so") && this.response) {
+                            handleSegResponse(resUrl, this.response);
+                        }
+                    } catch (_) {}
+                });
+                return originalSend.apply(this, arguments);
+            };
+        }
+    } catch (_) {}
 
-XMLHttpRequest.prototype.send = function () {
-  var self = this;
-  this.addEventListener("load", function () {
-    if (self.readyState === 4 && self.status === 200) {
-      unsafeWindow.requestHookList.push(self);
-      unsafeWindow.requestHookCallback(self);
+    try {
+        if (typeof PAGE_WINDOW.fetch === "function") {
+            const rawFetch = PAGE_WINDOW.fetch;
+            bdtOriginalFetch = rawFetch.bind(PAGE_WINDOW);
+            PAGE_WINDOW.fetch = function () {
+                const reqInput = arguments[0];
+                const reqUrl = typeof reqInput === "string" ? reqInput : (reqInput && reqInput.url ? reqInput.url : "");
+                try {
+                    if (typeof reqUrl === "string" && reqUrl.includes("/dm/thumbup/stats")) {
+                        recordHoveredDmid(reqUrl);
+                    }
+                } catch (_) {}
+                const promise = rawFetch.apply(this, arguments);
+                if (typeof reqUrl === "string" && reqUrl.includes("/seg.so")) {
+                    promise.then((res) => {
+                        if (res && res.ok) {
+                            res.clone().arrayBuffer().then((buf) => {
+                                handleSegResponse(res.url || reqUrl, buf);
+                            }).catch(() => {});
+                        }
+                    }).catch(() => {});
+                }
+                return promise;
+            };
+        }
+    } catch (_) {}
+
+    function initStyles() {
+        const cssText = "/*编译器标记 勿删*/";
+        if (!cssText) {
+            return;
+        }
+        if (typeof GM_addStyle === "function") {
+            GM_addStyle(cssText);
+            return;
+        }
+        const style = document.createElement("style");
+        style.textContent = cssText;
+        (document.head || document.documentElement).appendChild(style);
     }
-  });
-  originalSend.apply(this, arguments);
-};
 
+    try {
+        const origPushState = PAGE_WINDOW.history && PAGE_WINDOW.history.pushState;
+        const origReplaceState = PAGE_WINDOW.history && PAGE_WINDOW.history.replaceState;
+        if (typeof origPushState === "function") {
+            PAGE_WINDOW.history.pushState = function () {
+                const rv = origPushState.apply(this, arguments);
+                try { onRouteChange(); } catch (_) {}
+                return rv;
+            };
+        }
+        if (typeof origReplaceState === "function") {
+            PAGE_WINDOW.history.replaceState = function () {
+                const rv = origReplaceState.apply(this, arguments);
+                try { onRouteChange(); } catch (_) {}
+                return rv;
+            };
+        }
+    } catch (_) {}
 
-function init() {
-	init_Router();
-}
+    window.addEventListener("hashchange", onRouteChange);
+    window.addEventListener("popstate", onRouteChange);
 
-function initStyles() {
-	let style = document.createElement("style");
-	style.appendChild(document.createTextNode(`/*编译器标记 勿删*/`));
-	document.head.appendChild(style);
-}
+    function bootstrap() {
+        initStyles();
+        init_Router();
+    }
 
-// 编译器标记 勿删
-const _historyWrap = function (type) {
-	const orig = history[type];
-	const e = new Event(type);
-	return function () {
-		const rv = orig.apply(this, arguments);
-		e.arguments = arguments;
-		window.dispatchEvent(e);
-		return rv;
-	};
-};
-history.pushState = _historyWrap('pushState');
-history.replaceState = _historyWrap('replaceState');
-
-window.addEventListener('pushState', refreshAllDanmaku);
-window.addEventListener('replaceState', refreshAllDanmaku);
-window.addEventListener('hashchange', refreshAllDanmaku);
-window.addEventListener('popstate', refreshAllDanmaku);
-(async function () {
-	let timer = setInterval(() => {
-		let dom = document.getElementById("danmukuBox");
-		if (dom) {
-			clearInterval(timer);
-			initStyles();
-			init();
-		}
-	}, 500);
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bootstrap, { once: true });
+    } else {
+        bootstrap();
+    }
 })();

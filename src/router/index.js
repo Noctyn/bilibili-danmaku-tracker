@@ -1,18 +1,15 @@
 function init_Router() {
-    // refreshAllDanmaku();
     initPkg_Main();
 }
 
 function getRoute() {
-    // 规定 0是默认页面 1是番剧bangumi页面 2是cheese课程页面
-    let ret = 0;
-    let url = String(location.href);
+    // 0: 默认视频页, 1: 番剧 bangumi 页面, 2: cheese 课程页面
+    const url = String(location.href);
     if (url.includes("bangumi/play")) {
-        // 在番剧页面
-        ret = 1;
-    } else if (url.includes("cheese/play")) {
-        // 在课程页面
-        ret = 2;
+        return 1;
     }
-    return ret;
+    if (url.includes("cheese/play")) {
+        return 2;
+    }
+    return 0;
 }
